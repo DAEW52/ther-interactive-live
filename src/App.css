@@ -1,0 +1,107 @@
+import { useState, useEffect } from 'react';
+import { supabase } from './supabaseClient';
+import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Monitor, Smartphone } from 'lucide-react';
+
+// --- หน้าจอทีวี (TV Display) ---
+function TVDisplay() {
+  const [players, setPlayers] = useState<any>({});
+
+  useEffect(() => {
+    // 1. ดึงข้อมูลคนที่มีอยู่แล้ว
+    const fetchPlayers = async () => {
+      const { data } = await supabase.from('players').select('*');
+      if (data) {
+        const initialState: any = {};
+        data.forEach(p => initialState[p.id] = p);
+        setPlayers(initialState);
+      }
+    };
+    fetchPlayers();
+
+    // 2. ฟังเสียง Realtime
+    const channel = supabase
+      .channel('room1')
+      .on('postgres_changes', { event: '*', table: 'players' }, (payload: any) => {
+        if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+          setPlayers((prev: any) => ({ ...prev, [payload.new.id]: payload.new }));
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  return (
+    <div className="w-screen h-screen bg-transparent relative overflow-hidden">
+      {/* วาดตัวละครทุกคนที่อยู่ใน State */}
+      {Object.values(players).map((p: any) => (
+        <div
+          key={p.id}
+          style={{
+            position: 'absolute',
+            left: `${p.x}px`,
+            top: `${p.y}px`,
+            transition: 'all 0.1s linear',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            transform: 'translate(-50%, -50%)'
+          }}
+        >
+          <div style={{ width: '50px', height: '50px', backgroundColor: p.color, borderRadius: '50%', border: '3px solid white', boxShadow: '0 0 20px ' + p.color }} />
+          <span className="bg-black text-white px-2 py-1 rounded text-sm mt-1">{p.nickname}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// --- หน้าจอมือถือ (Controller) ---
+function Controller() {
+  const [myId, setMyId] = useState<string | null>(null);
+  const [pos, setPos] = useState({ x: 500, y: 500 });
+
+  useEffect(() => {
+    const initPlayer = async () => {
+      const name = 'Client ' + Math.floor(Math.random() * 1000);
+      const color = '#' + Math.floor(Math.random() * 16777215).toString(16);
+      const { data } = await supabase.from('players').insert([{ nickname: name, x: 500, y: 500, color: color }]).select();
+      if (data) setMyId(data[0].id);
+    };
+    initPlayer();
+  }, []);
+
+  const move = async (dx: number, dy: number) => {
+    if (!myId) return;
+    const newX = pos.x + dx;
+    const newY = pos.y + dy;
+    setPos({ x: newX, y: newY });
+    await supabase.from('players').update({ x: newX, y: newY }).eq('id', myId);
+  };
+
+  return (
+    <div className="flex flex-col items-center justify-center h-screen bg-zinc-950 text-white select-none">
+      <div className="mb-10 text-center font-bold text-xl tracking-widest text-blue-500">THER PHUKET</div>
+      <div className="grid grid-cols-3 gap-6">
+        <div />
+        <button onPointerDown={() => move(0, -40)} className="bg-zinc-800 p-10 rounded-3xl active:scale-90 active:bg-blue-600 transition-all"><ArrowUp size={40}/></button>
+        <div />
+        <button onPointerDown={() => move(-40, 0)} className="bg-zinc-800 p-10 rounded-3xl active:scale-90 active:bg-blue-600 transition-all"><ArrowLeft size={40}/></button>
+        <button onPointerDown={() => move(0, 40)} className="bg-zinc-800 p-10 rounded-3xl active:scale-90 active:bg-blue-600 transition-all"><ArrowDown size={40}/></button>
+        <button onPointerDown={() => move(40, 0)} className="bg-zinc-800 p-10 rounded-3xl active:scale-90 active:bg-blue-600 transition-all"><ArrowRight size={40}/></button>
+      </div>
+    </div>
+  );
+}
+
+// --- ส่วนเลือกหน้า (Main App) ---
+export default function App() {
+  // เช็ค URL: ถ้ามีคำว่า ?tv ใน URL จะโชว์หน้าทีวี เช่น localhost:5173/?tv
+  const isTV = window.location.search.includes('tv');
+
+  return (
+    <div className="overflow-hidden">
+      {isTV ? <TVDisplay /> : <Controller />}
+    </div>
+  );
+}
