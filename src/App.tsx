@@ -8,7 +8,7 @@ import { QRCodeSVG } from 'qrcode.react';
 // ==========================================
 function TVDisplay() {
   const [players, setPlayers] = useState<any>({});
-  const currentUrl = window.location.href.split('?')[0]; // ดึง URL ปัจจุบันเพื่อทำ QR Code
+  const currentUrl = window.location.href.split('?')[0];
 
   useEffect(() => {
     const fetchPlayers = async () => {
@@ -38,8 +38,10 @@ function TVDisplay() {
       });
     }, 5000);
 
+    // ✅ ใส่ @ts-ignore และ schema: 'public' เพื่อแก้บัคตอนขึ้น Vercel
     const channel = supabase.channel('ther_room')
-      .on('postgres_changes', { event: '*', table: 'players' }, (payload: any) => {
+      // @ts-ignore
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'players' }, (payload: any) => {
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
           setPlayers((prev: any) => ({ ...prev, [payload.new.id]: payload.new }));
         }
@@ -68,14 +70,12 @@ function TVDisplay() {
         imageRendering: 'pixelated' 
       }}
     >
-      {/* โลโก้ร้านด้านซ้ายบน */}
       <div className="absolute top-12 left-0 w-full text-center pointer-events-none animate-pulse px-4">
         <h1 className="text-yellow-400 text-5xl md:text-6xl font-black uppercase tracking-[0.3em]" style={{ fontFamily: 'monospace', textShadow: '6px 6px 0px #000' }}>
           THER<br/>PHUKET
         </h1>
       </div>
 
-      {/* 📲 ระบบ QR Code มุมขวาบนอัตโนมัติ */}
       <div className="absolute top-12 right-12 bg-black p-4 border-4 border-white shadow-[10px_10px_0px_#000] flex flex-col items-center z-50">
         <span className="text-yellow-400 text-sm md:text-lg font-black mb-3 tracking-widest animate-pulse" style={{ fontFamily: 'monospace' }}>
           SCAN TO PLAY!
@@ -90,7 +90,6 @@ function TVDisplay() {
         </div>
       </div>
 
-      {/* 👥 ส่วนแสดงตัวละคร */}
       {Object.values(players).map((p: any) => (
         <div 
           key={p.id} 
@@ -101,7 +100,6 @@ function TVDisplay() {
             display: 'flex', flexDirection: 'column', alignItems: 'center' 
           }}
         >
-          {/* 💬 กล่องแชท (ขยายใหญ่ขึ้น) */}
           {p.message && (
             <div className="mb-4 animate-bounce z-20">
               <div className="bg-black text-white px-5 py-3 shadow-[6px_6px_0px_#fff] relative min-w-[120px] max-w-[280px] text-center border-4 border-white" style={{ borderRadius: '0' }}>
@@ -111,7 +109,6 @@ function TVDisplay() {
             </div>
           )}
 
-          {/* 👤 อวตาร (ขยายใหญ่ขึ้นเป็น w-40 h-40) */}
           <div className="relative z-10">
             <img 
               src={p.avatar_url} 
@@ -120,7 +117,6 @@ function TVDisplay() {
             />
           </div>
           
-          {/* 🏷️ ป้ายชื่อ (ขยายฟอนต์ใหญ่ขึ้น) */}
           <span className="bg-black text-white px-4 py-2 mt-2 font-black border-4 border-white text-xl md:text-2xl uppercase tracking-widest shadow-[6px_6px_0px_rgba(0,0,0,0.8)] z-20" style={{ borderRadius: '0', fontFamily: 'monospace', color: p.color }}>
             {p.nickname}
           </span>
@@ -160,7 +156,6 @@ function Controller() {
     if (!nickname.trim()) return alert('INSERT NAME TO PLAY!');
     const preset = avatarPresets[selectedAvatar];
     
-    // สุ่มจุดเกิดช่วงครึ่งล่างของจอ
     const startX = Math.floor(Math.random() * 600) + 240; 
     const startY = Math.floor(Math.random() * 800) + 800;
 
@@ -177,7 +172,6 @@ function Controller() {
 
   const move = async (dx: number, dy: number) => {
     if (!myId) return;
-    // ขอบเขตการเดิน (เผื่อระยะตัวละครที่ใหญ่ขึ้น)
     const newX = Math.max(120, Math.min(960, posRef.current.x + dx));
     const newY = Math.max(250, Math.min(1800, posRef.current.y + dy));
     posRef.current = { x: newX, y: newY };
@@ -197,7 +191,6 @@ function Controller() {
     }, 5000);
   };
 
-  // --- หน้าจอ Login ---
   if (!isJoined) {
     return (
       <div className="flex flex-col items-center justify-center h-screen bg-zinc-950 text-white p-6" style={{ fontFamily: 'monospace' }}>
@@ -231,7 +224,6 @@ function Controller() {
     );
   }
 
-  // --- หน้าจอยสติ๊ก ---
   return (
     <div className="flex flex-col items-center justify-between h-screen bg-zinc-950 text-white p-6 select-none touch-none" style={{ fontFamily: 'monospace' }}>
       
